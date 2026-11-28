@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NEXUS PLAY — Wireless Console & Gamepad</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      margin: 0;
+      font-family: 'Outfit', sans-serif;
+      background: #06080f;
+      color: #f8fafc;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+
+    .bg-grid {
+      background-image: 
+        radial-gradient(circle at 20% 25%, rgba(56, 189, 248, 0.16), transparent 42%),
+        radial-gradient(circle at 80% 75%, rgba(168, 85, 247, 0.16), transparent 42%),
+        linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+    }
+
+    .glass-card {
+      background: rgba(15, 23, 42, 0.68);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75);
+      transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .glass-card:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      transform: translateY(-6px) scale(1.015);
+      box-shadow: 0 30px 60px -12px rgba(56, 189, 248, 0.25);
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.97) translateY(10px);
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .screen.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1) translateY(0);
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      70% { transform: scale(1.25); opacity: 0; }
+      100% { transform: scale(1.25); opacity: 0; }
+    }
+    .pulse-ring::before {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: inherit;
+      border: 2px solid #38bdf8;
+      animation: pulseRing 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+
+    .pad-btn {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.08s ease;
+      touch-action: none;
+    }
+    .pad-btn:active, .pad-btn.pressed {
+      transform: scale(0.88);
+      filter: brightness(1.35);
+    }
+  </style>
+</head>
+<body class="bg-grid">
+
+  <!-- TOP BAR -->
+  <header class="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-6 py-4 pointer-events-none">
+    <div class="flex items-center gap-3 pointer-events-auto cursor-pointer" onclick="resetToHome()">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center font-black text-xl shadow-lg shadow-sky-500/30">N</div>
+      <div>
+        <span class="font-black tracking-wider text-lg bg-clip-text text-transparent bg-gradient-to-r from-white via-sky-200 to-indigo-300">NEXUS PLAY</span>
+        <span class="block text-[10px] uppercase tracking-[0.25em] text-sky-400/80 font-bold">Zero-Lag Air Console</span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3 pointer-events-auto">
+      <div id="conn-badge" class="hidden items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-bold">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        <span>ULANGAN</span>
+      </div>
+      <button onclick="openSplitDemo()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold tracking-wide transition backdrop-blur-md">
+        ⚡ Bir ekranda sinash (Demo)
+      </button>
+    </div>
+  </header>
+
+  <!-- 1. LANDING SCREEN -->
+  <section id="screen-landing" class="screen active flex flex-col items-center justify-center px-6">
+    <div class="text-center max-w-2xl mb-10">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-400/20 text-sky-300 text-xs font-bold uppercase tracking-widest mb-4">
+        Simsiz Konsol Tizimi
+      </div>
+      <h1 class="text-4xl md:text-6xl font-black tracking-tight leading-tight mb-4">
+        Telefoningizni <span class="bg-clip-text text-transparent bg-gradient-to-r from-sky-400 via-cyan-300 to-purple-400">Joystikka</span> aylantiring
+      </h1>
+      <p class="text-slate-400 text-base md:text-lg">
+        Ekran rejimini oching, telefonda esa 5 xonali kodni terib boshqaruvni qo'lga oling.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-3xl">
+      <button onclick="startHostMode()" class="glass-card rounded-3xl p-8 text-left group relative overflow-hidden">
+        <div class="w-16 h-16 rounded-2xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-3xl mb-6 group-hover:scale-110 transition">
+          💻
+        </div>
+        <h2 class="text-2xl font-extrabold mb-2 flex items-center gap-2">
+          Noutbuk / Ekran
+          <span class="text-xs px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold">HOST</span>
+        </h2>
+        <p class="text-slate-400 text-sm leading-relaxed">
+          Katta ekranda boshqaruv markazini ochish va ulanish uchun 5 xonali kod olish.
+        </p>
+        <div class="mt-6 text-sky-400 text-sm font-bold flex items-center gap-2">
+          Ekranni ishga tushirish <span>→</span>
+        </div>
+      </button>
+
+      <button onclick="startControllerMode()" class="glass-card rounded-3xl p-8 text-left group relative overflow-hidden">
+        <div class="w-16 h-16 rounded-2xl bg-purple-500/20 border border-purple-400/30 flex items-center justify-center text-3xl mb-6 group-hover:scale-110 transition">
+          📱
+        </div>
+        <h2 class="text-2xl font-extrabold mb-2 flex items-center gap-2">
+          Telefon / Joystik
+          <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-bold">PAD</span>
+        </h2>
+        <p class="text-slate-400 text-sm leading-relaxed">
+          Ekrandagi 5 xonali kodni kiritish va sensorli geympad orqali boshqarish.
+        </p>
+        <div class="mt-6 text-purple-400 text-sm font-bold flex items-center gap-2">
+          Joystikni ulash <span>→</span>
+        </div>
+      </button>
+    </div>
+  </section>
+
+  <!-- 2. HOST PAIRING SCREEN -->
+  <section id="screen-host-pair" class="screen flex flex-col items-center justify-center px-6">
+    <div class="glass-card rounded-3xl p-8 md:p-12 max-w-lg w-full text-center relative">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-3xl mb-6 pulse-ring relative">
+        📡
+      </div>
+      <h2 class="text-2xl md:text-3xl font-black mb-2">Ulash kodi</h2>
+      <p class="text-slate-400 text-sm mb-8">
+        Joystik oynasida <b class="text-white">Telefon / Joystik</b> bo'limini tanlang va quyidagi 5 xonali kodni tering:
+      </p>
+
+      <div id="host-code-boxes" class="flex justify-center gap-3 mb-8"></div>
+
+      <div id="host-status" class="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-xs text-slate-300 font-semibold">
+        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        <span>Joystik ulanishi kutilmoqda...</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. HOST HUB FOR EXTERNAL SITES -->
+  <section id="screen-host-hub" class="screen flex flex-col pt-20 pb-6 px-6 md:px-12">
+    <div class="max-w-4xl w-full mx-auto my-auto glass-card rounded-3xl p-8">
+      <div class="mb-6">
+        <span class="text-xs font-bold uppercase tracking-widest text-emerald-400">● Joystik ulandi</span>
+        <h2 class="text-3xl font-black mt-1">Boshqa saytni ochish</h2>
+        <p class="text-slate-400 text-sm mt-1">
+          Sayt manzilini (URL) kiriting va yangi oynada oching. Boshqa sayt ichida <code class="text-sky-300">BroadcastChannel('nexus_play_bus')</code> orqali joystik signallarini olish mumkin.
+        </p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3 mb-6">
+        <input id="target-site-url" type="url" placeholder="https://example.com"
+          class="flex-1 px-4 py-3.5 rounded-2xl bg-slate-950/90 border border-white/15 focus:border-sky-400 focus:outline-none text-sm text-sky-200" />
+        <button onclick="openExternalSite()" class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:brightness-110 font-extrabold text-sm whitespace-nowrap">
+          ↗ Yangi oynada ochish
+        </button>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-slate-950/80 border border-white/10 text-xs text-slate-300 space-y-2">
+        <div class="font-bold text-sky-400">Oxirgi joystik signali:</div>
+        <div id="live-pad-monitor" class="font-mono-code text-emerald-300">x: 0, y: 0 | A: 0, B: 0, X: 0, Y: 0</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. CONTROLLER SCREEN -->
+  <section id="screen-controller" class="screen flex flex-col justify-between p-4 md:p-6">
+    <div id="pad-join-box" class="my-auto mx-auto glass-card rounded-3xl p-7 max-w-sm w-full text-center">
+      <div class="text-4xl mb-3">🎮</div>
+      <h2 class="text-2xl font-black mb-1">5 xonali kodni kiriting</h2>
+      <p class="text-slate-400 text-xs mb-6">Ekran bo'limidagi kodni tering</p>
+
+      <input id="code-input" type="tel" maxlength="5" placeholder="00000"
+        class="font-mono-code w-full text-center text-3xl tracking-[0.4em] font-black py-4 rounded-2xl bg-slate-950/90 border border-white/15 focus:border-sky-400 focus:outline-none mb-4 text-sky-300" />
+
+      <button onclick="connectWithCode()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:brightness-110 font-extrabold text-base shadow-lg shadow-sky-500/25 transition">
+        ULANISH
+      </button>
+      <p id="pad-error" class="text-rose-400 text-xs font-bold mt-3 hidden"></p>
+    </div>
+
+    <div id="pad-controls" class="hidden flex-1 flex flex-col justify-between pt-12 pb-2 select-none">
+      <div class="flex items-center justify-between px-2">
+        <span class="text-xs font-bold text-slate-400">NEXUS PAD PRO</span>
+        <button onclick="sendPadAction('BACK')" class="px-3 py-1 rounded-lg bg-white/10 text-[11px] font-bold">MENU</button>
+      </div>
+
+      <div class="flex-1 flex items-center justify-between gap-4 px-2 md:px-10">
+        <div class="flex flex-col items-center">
+          <div id="stick-zone" class="w-40 h-40 md:w-48 md:h-48 rounded-full bg-white/5 border-2 border-white/15 relative flex items-center justify-center shadow-inner">
+            <div id="stick-knob" class="w-16 h-16 md:w-20 md:h-20 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-500 shadow-lg shadow-sky-500/40 border-2 border-white/40 pointer-events-none transition-transform duration-75"></div>
+          </div>
+          <span class="text-[11px] text-slate-500 font-bold mt-2 uppercase tracking-wider">Analog</span>
+        </div>
+
+        <div class="relative w-44 h-44 md:w-52 md:h-52 flex items-center justify-center">
+          <button ontouchstart="pressBtn('Y', true)" ontouchend="pressBtn('Y', false)" onmousedown="pressBtn('Y', true)" onmouseup="pressBtn('Y', false)"
+            class="pad-btn absolute top-1 left-1/2 -translate-x-1/2 w-14 h-14 md:w-16 md:h-16 rounded-full bg-amber-500/25 border-2 border-amber-400 text-amber-300 font-black text-xl shadow-lg">
+            Y
+          </button>
+          <button ontouchstart="pressBtn('A', true)" ontouchend="pressBtn('A', false)" onmousedown="pressBtn('A', true)" onmouseup="pressBtn('A', false)"
+            class="pad-btn absolute bottom-1 left-1/2 -translate-x-1/2 w-16 h-16 md:w-18 md:h-18 rounded-full bg-emerald-500/30 border-2 border-emerald-400 text-emerald-300 font-black text-xl shadow-lg shadow-emerald-500/20">
+            A
+          </button>
+          <button ontouchstart="pressBtn('X', true)" ontouchend="pressBtn('X', false)" onmousedown="pressBtn('X', true)" onmouseup="pressBtn('X', false)"
+            class="pad-btn absolute left-1 top-1/2 -translate-y-1/2 w-14 h-14 md:w-16 md:h-16 rounded-full bg-sky-500/25 border-2 border-sky-400 text-sky-300 font-black text-xl shadow-lg">
+            X
+          </button>
+          <button ontouchstart="pressBtn('B', true)" ontouchend="pressBtn('B', false)" onmousedown="pressBtn('B', true)" onmouseup="pressBtn('B', false)"
+            class="pad-btn absolute right-1 top-1/2 -translate-y-1/2 w-14 h-14 md:w-16 md:h-16 rounded-full bg-rose-500/25 border-2 border-rose-400 text-rose-300 font-black text-xl shadow-lg">
+            B
+          </button>
+        </div>
+      </div>
+
+      <div class="text-center text-[11px] text-slate-500 font-semibold">
+        Joystik signallari faol
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. SPLIT DEMO MODAL -->
+  <div id="split-demo-modal" class="hidden fixed inset-0 z-50 bg-slate-950/95 flex flex-col p-3">
+    <div class="flex items-center justify-between pb-2 px-2">
+      <span class="text-xs font-extrabold text-sky-400">⚡ BIR EKRANDA SINASH REJIMI (Chapda Ekran • O'ngda Joystik)</span>
+      <button onclick="closeSplitDemo()" class="px-3 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-xs font-bold">Yopish ✕</button>
+    </div>
+    <div class="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-3 overflow-hidden">
+      <iframe id="demo-host-frame" class="lg:col-span-2 w-full h-full rounded-2xl border border-white/15 bg-black"></iframe>
+      <iframe id="demo-pad-frame" class="w-full h-full rounded-2xl border border-white/15 bg-black"></iframe>
+    </div>
+  </div>
+
+  <script>
+    const PREFIX = 'nexus-play-uz-';
+    let peer = null;
+    let conn = null;
+    let roomCode = '';
+    let openedWindow = null;
+
+    const padState = { x: 0, y: 0, A: false, B: false, X: false, Y: false };
+    const localBus = new BroadcastChannel('nexus_play_bus');
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function resetToHome() {
+      showScreen('screen-landing');
+    }
+
+    function startHostMode() {
+      roomCode = Math.floor(10000 + Math.random() * 90000).toString();
+      renderCodeBoxes(roomCode);
+      showScreen('screen-host-pair');
+
+      localBus.onmessage = (e) => {
+        if (e.data && e.data.code === roomCode) {
+          if (e.data.type === 'HELLO') {
+            localBus.postMessage({ type: 'WELCOME', code: roomCode });
+            onControllerConnected();
+          } else if (e.data.type === 'INPUT') {
+            handleRemoteInput(e.data.payload);
+          }
+        }
+      };
+
+      try {
+        peer = new Peer(PREFIX + roomCode);
+        peer.on('connection', (connection) => {
+          conn = connection;
+          conn.on('open', () => onControllerConnected());
+          conn.on('data', (data) => {
+            if (data.type === 'INPUT') handleRemoteInput(data.payload);
+          });
+        });
+      } catch (err) {
+        console.warn(err);
+      }
+    }
+
+    function renderCodeBoxes(code) {
+      const container = document.getElementById('host-code-boxes');
+      container.innerHTML = code.split('').map(digit => `
+        <div class="font-mono-code w-14 h-16 md:w-16 md:h-20 rounded-2xl bg-slate-950/90 border-2 border-sky-400/50 flex items-center justify-center text-3xl md:text-4xl font-black text-sky-300 shadow-lg shadow-sky-500/15">
+          ${digit}
+        </div>
+      `).join('');
+    }
+
+    function onControllerConnected() {
+      document.getElementById('conn-badge').classList.remove('hidden');
+      document.getElementById('conn-badge').classList.add('flex');
+      showScreen('screen-host-hub');
+    }
+
+    function handleRemoteInput(payload) {
+      Object.assign(padState, payload);
+      const mon = document.getElementById('live-pad-monitor');
+      if (mon) {
+        mon.textContent = `x: ${padState.x}, y: ${padState.y} | A: ${padState.A ? 1 : 0}, B: ${padState.B ? 1 : 0}, X: ${padState.X ? 1 : 0}, Y: ${padState.Y ? 1 : 0}`;
+      }
+      // Broadcast to any other open tab/window on the same browser context
+      localBus.postMessage({ type: 'EXTERNAL_PAD_STATE', code: roomCode, payload: padState });
+      if (openedWindow && !openedWindow.closed) {
+        try {
+          openedWindow.postMessage({ type: 'NEXUS_PAD_STATE', code: roomCode, payload: padState }, '*');
+        } catch (_) {}
+      }
+    }
+
+    function openExternalSite() {
+      let raw = document.getElementById('target-site-url').value.trim();
+      if (!raw) return;
+      if (!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
+      openedWindow = window.open(raw, '_blank', 'noopener');
+    }
+
+    function startControllerMode() {
+      showScreen('screen-controller');
+      setTimeout(() => document.getElementById('code-input').focus(), 200);
+    }
+
+    function connectWithCode() {
+      const val = document.getElementById('code-input').value.trim();
+      const errEl = document.getElementById('pad-error');
+      if (val.length !== 5) {
+        errEl.textContent = "5 xonali kodni to'liq kiriting!";
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      roomCode = val;
+
+      localBus.postMessage({ type: 'HELLO', code: roomCode });
+      localBus.onmessage = (e) => {
+        if (e.data && e.data.type === 'WELCOME' && e.data.code === roomCode) {
+          activateTouchGamepad();
+        }
+      };
+
+      try {
+        peer = new Peer();
+        peer.on('open', () => {
+          conn = peer.connect(PREFIX + roomCode, { reliable: false });
+          conn.on('open', () => activateTouchGamepad());
+        });
+      } catch (e) {
+        console.warn(e);
+      }
+    }
+
+    function activateTouchGamepad() {
+      document.getElementById('pad-join-box').classList.add('hidden');
+      document.getElementById('pad-controls').classList.remove('hidden');
+      document.getElementById('conn-badge').classList.remove('hidden');
+      document.getElementById('conn-badge').classList.add('flex');
+      initAnalogStick();
+    }
+
+    const localPad = { x: 0, y: 0, A: false, B: false, X: false, Y: false };
+
+    function transmitPad() {
+      localBus.postMessage({ type: 'INPUT', code: roomCode, payload: localPad });
+      if (conn && conn.open) {
+        conn.send({ type: 'INPUT', payload: localPad });
+      }
+    }
+
+    function pressBtn(btn, isDown) {
+      localPad[btn] = isDown;
+      if (isDown && navigator.vibrate) navigator.vibrate(18);
+      transmitPad();
+    }
+
+    function sendPadAction(act) {
+      if (act === 'BACK') {
+        pressBtn('B', true);
+        setTimeout(() => pressBtn('B', false), 100);
+      }
+    }
+
+    function initAnalogStick() {
+      const zone = document.getElementById('stick-zone');
+      const knob = document.getElementById('stick-knob');
+
+      const updateStick = (clientX, clientY) => {
+        const rect = zone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width / 2 - 24;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        localPad.x = +(dx / maxR).toFixed(2);
+        localPad.y = +(dy / maxR).toFixed(2);
+        transmitPad();
+      };
+
+      const resetStick = () => {
+        knob.style.transform = `translate(0px, 0px)`;
+        localPad.x = 0;
+        localPad.y = 0;
+        transmitPad();
+      };
+
+      zone.addEventListener('touchstart', (e) => updateStick(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      zone.addEventListener('touchmove', (e) => { if (dragging) updateStick(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+      zone.addEventListener('touchend', resetStick);
+
+      let dragging = false;
+      zone.addEventListener('mousedown', (e) => { dragging = true; updateStick(e.clientX, e.clientY); });
+      window.addEventListener('mousemove', (e) => { if (dragging) updateStick(e.clientX, e.clientY); });
+      window.addEventListener('mouseup', () => { if (dragging) { dragging = false; resetStick(); } });
+    }
+
+    function openSplitDemo() {
+      const modal = document.getElementById('split-demo-modal');
+      modal.classList.remove('hidden');
+      const url = window.location.href.split('#')[0];
+      document.getElementById('demo-host-frame').src = url + '?auto=host';
+      document.getElementById('demo-pad-frame').src = url + '?auto=pad';
+    }
+
+    function closeSplitDemo() {
+      document.getElementById('split-demo-modal').classList.add('hidden');
+      document.getElementById('demo-host-frame').src = '';
+      document.getElementById('demo-pad-frame').src = '';
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('auto') === 'host') startHostMode();
+    if (params.get('auto') === 'pad') startControllerMode();
+  </script>
+</body>
+</html>
